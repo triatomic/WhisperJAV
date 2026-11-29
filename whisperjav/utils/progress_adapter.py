@@ -12,7 +12,7 @@ from contextlib import contextmanager
 
 from whisperjav.utils.unified_progress import UnifiedProgressManager
 from whisperjav.utils.logger import logger
-from whisperjav.utils.progress_markers import progress_marker
+from whisperjav.utils.progress_markers import emit_marker, progress_marker
 
 
 class ProgressDisplayAdapter:
@@ -34,12 +34,9 @@ class ProgressDisplayAdapter:
         self._scene_total = 0
         self._scene_done = 0
         self._last_overall_pct = -1
-        # Resolved once, since _emit_overall_progress runs on every scene update.
-        self._marker_stream = sys.__stderr__ or sys.stderr
-        try:
-            self._emit_markers = self._marker_stream is not None and not self._marker_stream.isatty()
-        except (ValueError, OSError, AttributeError):
-            self._emit_markers = False
+        # No percent is sent until a scene update arrives. Pipelines that report no scenes
+        # then keep the GUI's moving bar instead of a bar stuck at 0%.
+        self._scene_seen = False
         
     def close(self):
         """Clean up progress display."""
@@ -59,7 +56,8 @@ class ProgressDisplayAdapter:
         self.current_file_context = self.unified_manager.start_file_processing(
             filename, file_number, self.total_files
         )
-        # Emit at each file start so the bar moves even for single-scene files.
+        # After the first scene update, emit at each file start too, so the bar
+        # moves even for single-scene files later in the run.
         self._emit_overall_progress()
     
     def set_current_step(self, step_name: str, step_number: Optional[int] = None, total_steps: int = 5):
@@ -84,19 +82,17 @@ class ProgressDisplayAdapter:
         """Update subtask progress."""
         if self.current_task_context:
             self._scene_done += increment
+            self._scene_seen = True
             self._emit_overall_progress()
             self.unified_manager.update_task_progress(self.current_task_context, increment)
 
     def _emit_overall_progress(self):
         """Emit a GUI progress marker blending file index + scene fraction.
 
-        Written to the original stderr (``sys.__stderr__``) so it bypasses
-        ExternalProgressCapture's stdout/stderr redirection, and only when that
-        stream is NOT a TTY. An interactive terminal keeps its own in-place
-        progress bar uncluttered, while the GUI (piped) gets a parseable marker.
-        Throttled to whole-percent changes.
+        Printed through `emit_marker`, so only runs the GUI started get it. Nothing is
+        printed before the first scene update. Throttled to whole-percent changes.
         """
-        if not self._emit_markers:
+        if not self._scene_seen:
             return
 
         total_files = self.total_files or 1
@@ -108,10 +104,7 @@ class ProgressDisplayAdapter:
         if pct == self._last_overall_pct:
             return
         self._last_overall_pct = pct
-        try:
-            print(progress_marker(pct), file=self._marker_stream, flush=True)
-        except (ValueError, OSError):
-            pass
+        emit_marker(progress_marker(pct))
     
     def finish_subtask(self):
         """Finish the current subtask."""

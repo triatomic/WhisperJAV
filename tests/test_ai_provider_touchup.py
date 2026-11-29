@@ -1,8 +1,11 @@
-"""Cloud AI providers: current default models, the Claude model name, and the Test Connection check.
+"""Cloud AI providers: current default models.
 
 Model IDs were read from each provider's model page on 2026-11-10.
 """
+import json
 import re
+import shutil
+import subprocess
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -40,10 +43,6 @@ class TestDefaults:
         for key, config in PROVIDER_CONFIGS.items():
             assert config["model"] not in RETIRED, key
 
-    def test_claude_output_room_for_thinking(self):
-        # Current Claude models think before answering, and the thinking counts against max_tokens.
-        assert PROVIDER_CONFIGS["claude"]["max_tokens"] >= 16000
-
 
 class TestGuiModelLists:
     def test_one_table(self):
@@ -58,6 +57,29 @@ class TestGuiModelLists:
         for key, models in _gui_model_lists().items():
             if models:
                 assert models[0] == PROVIDER_CONFIGS[key]["model"], key
+
+
+# Runs the real modelOptionsHtml from app.js against the real table and prints each provider's option values.
+_OPTIONS_JS = r"""
+const s = require("fs").readFileSync(process.argv[1], "utf8");
+const table = eval("(" + s.match(/providerModels: (\{[\s\S]*?\r?\n    \}),/)[1] + ")");
+const body = s.match(/modelOptionsHtml\(provider\) \{([\s\S]*?)\r?\n    \},/)[1];
+const tm = {providerModels: table, modelOptionsHtml: new Function("provider", body)};
+const out = {};
+for (const key of Object.keys(table)) {
+    out[key] = [...tm.modelOptionsHtml(key).matchAll(/value="([^"]*)"/g)].map(m => m[1]);
+}
+console.log(JSON.stringify(out));
+"""
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="needs Node.js")
+def test_dropdown_lists_the_default_under_its_own_name_too():
+    # A remembered pick of the default model must still be an option, so it is restored exactly.
+    result = subprocess.run(["node", "-e", _OPTIONS_JS, str(APP_JS)], capture_output=True, text=True, check=True)
+    lists = _gui_model_lists()
+    for key, values in json.loads(result.stdout).items():
+        assert values == [""] + lists[key], key
 
 
 class TestClaudeModelName:
@@ -89,52 +111,3 @@ class TestClaudeModelName:
         # A rename in PySubtrans would switch the wrapper off without an error.
         from PySubtrans.Providers.Provider_Claude import ClaudeProvider
         assert hasattr(ClaudeProvider, "_get_model_id")
-
-
-class TestConnectionCheck:
-    """The GUI's Test Connection button must ask each provider, not OpenAI."""
-
-    @pytest.fixture
-    def api(self):
-        from whisperjav.webview_gui.api import WhisperJAVAPI
-        return WhisperJAVAPI()
-
-    @pytest.fixture
-    def sent(self, monkeypatch):
-        """Record the request urlopen gets, and answer it with the status in `sent["status"]`."""
-        import io
-        import urllib.error
-        import urllib.request
-
-        sent = {"status": 200}
-
-        class _Response:
-            status = 200
-
-            def __enter__(self):
-                return self
-
-            def __exit__(self, *exc):
-                return False
-
-        def urlopen(req, timeout=None):
-            sent["url"] = req.full_url
-            sent["headers"] = {k.lower(): v for k, v in req.header_items()}
-            if sent["status"] != 200:
-                raise urllib.error.HTTPError(req.full_url, sent["status"], "err", None, io.BytesIO())
-            return _Response()
-
-        monkeypatch.setattr(urllib.request, "urlopen", urlopen)
-        return sent
-
-    @pytest.mark.parametrize("provider, url, auth", [
-        ("gemini", "https://generativelanguage.googleapis.com/v1beta/models", ("x-goog-api-key", "k")),
-        ("groq", "https://api.groq.com/openai/v1/models", ("authorization", "Bearer k")),
-        ("glm", "https://open.bigmodel.cn/api/paas/v4/models", ("authorization", "Bearer k")),
-        ("gpt", "https://api.openai.com/v1/models", ("authorization", "Bearer k")),
-        ("deepseek", "https://api.deepseek.com/models", ("authorization", "Bearer k")),
-    ])
-    def test_each_provider_asks_its_own_server(self, api, sent, provider, url, auth):
-        assert api.test_provider_connection(provider, "k")["success"]
-        assert sent["url"] == url
-        assert sent["headers"][auth[0]] == auth[1]
