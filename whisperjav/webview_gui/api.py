@@ -3483,13 +3483,13 @@ class WhisperJAVAPI:
                     "safe_chunking": {
                         "type": "checkbox",
                         "label": "Safe Chunking",
-                        "description": "Enforce scene boundaries for ForcedAligner 180s limit",
+                        "description": "Gives the scene detector Min Duration and Max Duration (12 s and 48 s by default) as the shortest and longest scene. Off: the scene detector's own lengths.",
                         "default": True,
                     },
                     "scene_min_duration": {
                         "type": "slider",
                         "label": "Min Duration",
-                        "description": "Minimum scene length (default: 12s)",
+                        "description": "Shortest scene: a shorter piece is joined to its neighbour (default: 12 s)",
                         "group": "scene_bounds",
                         "min": 5, "max": 60, "step": 1,
                         "default": 12,

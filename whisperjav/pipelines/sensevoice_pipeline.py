@@ -31,7 +31,8 @@ from typing import Any, Dict, List, Optional
 
 import srt
 
-from whisperjav.pipelines.base_pipeline import BasePipeline
+from whisperjav.pipelines.base_pipeline import BasePipeline, own_files
+from whisperjav.modules.audio_integrity import AudioIntegrityStop, apply_to_run as apply_audio_integrity
 from whisperjav.modules.audio_extraction import AudioExtractor
 from whisperjav.modules.sensevoice_asr import SenseVoiceASR
 from whisperjav.modules.srt_postprocessing import SRTPostProcessor, normalize_language_code
@@ -226,6 +227,7 @@ class SenseVoicePipeline(BasePipeline):
 
         input_file = media_info["path"]
         media_basename = media_info["basename"]
+        self.degradations = []
 
         master_metadata = self.metadata_manager.create_master_metadata(
             input_file=input_file,
@@ -242,6 +244,10 @@ class SenseVoicePipeline(BasePipeline):
             logger.info("Step 1/5: Extracting audio...")
             audio_path = self.temp_dir / f"{media_basename}_extracted.wav"
             extracted_audio, duration = self.audio_extractor.extract(input_file, audio_path)
+            # As in the other pipelines: a damaged audio track makes this file 'suspect' with its
+            # reason in the run summary, or stops it here with --fail-on suspect.
+            apply_audio_integrity(self.audio_extractor.last_integrity, self.degradations,
+                                  in_summary=self.audio_integrity_in_summary)
             master_metadata["input_info"]["processed_audio_file"] = str(extracted_audio)
             master_metadata["input_info"]["audio_duration_seconds"] = duration
             self.metadata_manager.update_processing_stage(
@@ -473,7 +479,7 @@ class SenseVoicePipeline(BasePipeline):
             if temp_raw_subs.exists():
                 final_raw_subs = self.output_dir / "raw_subs"
                 final_raw_subs.mkdir(exist_ok=True)
-                for file in temp_raw_subs.glob(f"{media_basename}*"):
+                for file in own_files(temp_raw_subs, media_basename):   # escaped name, e.g. [ABC-123]
                     shutil.copy2(file, final_raw_subs / file.name)
 
             self.metadata_manager.update_processing_stage(
@@ -486,6 +492,7 @@ class SenseVoicePipeline(BasePipeline):
                 stats.get("total_subtitles", 0) - stats.get("empty_removed", 0)
             )
             master_metadata["summary"]["final_subtitles_raw"] = num_subtitles
+            master_metadata["summary"]["degradations"] = list(self.degradations)
 
             total_time = time.time() - start_time
             master_metadata["summary"]["total_processing_time_seconds"] = round(total_time, 2)
@@ -500,7 +507,7 @@ class SenseVoicePipeline(BasePipeline):
 
         except Exception as e:
             self.progress.show_message(f"Pipeline error: {str(e)}", "error", 0)
-            logger.error(f"Pipeline error: {e}", exc_info=True)
+            logger.error(f"Pipeline error: {e}", exc_info=not isinstance(e, AudioIntegrityStop))
             self.metadata_manager.update_processing_stage(
                 master_metadata, "error", "failed", error_message=str(e),
             )
