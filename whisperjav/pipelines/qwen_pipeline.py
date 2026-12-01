@@ -1058,7 +1058,9 @@ class QwenPipeline(BasePipeline):
         # One folder per file: the run summary (Phase 9) reads every scene record in it, and
         # a batch shares temp_dir, so one shared folder made the second and later files count
         # the scenes of the files before them (since 1.9.5; owner W300 2).
-        raw_subs_dir = self.temp_dir / "raw_subs" / media_basename
+        # Windows drops trailing spaces and dots when it creates a folder, and then cannot find the
+        # folder under the name that still has them ("ABC-123 .mp4" stopped here).
+        raw_subs_dir = self.temp_dir / "raw_subs" / (media_basename.rstrip(" .") or "_")
         raw_subs_dir.mkdir(parents=True, exist_ok=True)
         for stale in raw_subs_dir.glob("scene_*_diagnostics.json"):
             stale.unlink(missing_ok=True)
