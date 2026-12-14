@@ -84,6 +84,39 @@ MODELS = {m.name: m for m in (
               "c38929d242ef8cff014d13ad298dfe4c1364a0f2617d79168101cc20cd52ea71",
               "Apache-2.0 per the GGUF repository; the fine-tune (efwkjn/cohere-asr-ja) declares none",
               vram_mib=4179),
+    # 1.10.4 (owner W847, W849 2, W850): Cohere Transcribe 2 and Transcribe 2 Nano, Cohere's general models for 14
+    # languages with Japanese (not Japanese fine-tunes), as model choices of Cohere-CrispASR. CrispASR 0.8.57 and
+    # later open them as the cohere_v2 family. Offered without a measurement on the owner's word; the GPU memory is
+    # the card's use with the model open and three calls made over its use before, through CrispASR 0.8.58 (CUDA
+    # build, RTX 3060) on 2026-12-10.
+    ModelFile("cohere-transcribe-2", "Cohere Transcribe 2 (q8_0)", "cohere_v2",
+              "cstr/cohere-transcribe-2.0-GGUF", "cohere-transcribe-2-q8_0.gguf",
+              "22225efed010d41d55c7b6e188111088fab07be4", 2_313_732_064,
+              "4f9e7fa9b5af1f4f993d6984f2218ffa38502a8578dc821f99aecefbea561820",
+              "Apache-2.0 (CohereLabs/cohere-transcribe-2.0)",
+              vram_mib=2942),
+    # 1.10.4 (owner W856, W857 1): the full-size (f16) files of the same two models, from the same pinned commits;
+    # size and SHA-256 equal Hugging Face's record; CrispASR 0.8.58 opens both as cohere_v2. GPU memory measured as
+    # for the q8_0 rows (peak over the use before, model open and three calls, each file alone in a fresh process;
+    # CUDA build, RTX 3060) on 2026-12-11.
+    ModelFile("cohere-transcribe-2-f16", "Cohere Transcribe 2 (f16)", "cohere_v2",
+              "cstr/cohere-transcribe-2.0-GGUF", "cohere-transcribe-2-f16.gguf",
+              "22225efed010d41d55c7b6e188111088fab07be4", 4_304_633_760,
+              "2b15a870c4db0a3777143ecb8679b48d27b3aed22b66b4b49a7371444a8f511a",
+              "Apache-2.0 (CohereLabs/cohere-transcribe-2.0)",
+              vram_mib=4407),
+    ModelFile("cohere-transcribe-2-nano", "Cohere Transcribe 2 Nano (q8_0)", "cohere_v2",
+              "cstr/cohere-transcribe-2.0-nano-GGUF", "cohere-transcribe-2-nano-q8_0.gguf",
+              "e6ea048e799a67d0d41085ccb48d72f34a6aaecb", 504_498_240,
+              "190d17c4cc5eb57cea55d4b8dae41ec1c033c6f7e8a7bd1efcd526d0cc4e9037",
+              "Apache-2.0 (CohereLabs/cohere-transcribe-2.0-nano)",
+              vram_mib=1040),
+    ModelFile("cohere-transcribe-2-nano-f16", "Cohere Transcribe 2 Nano (f16)", "cohere_v2",
+              "cstr/cohere-transcribe-2.0-nano-GGUF", "cohere-transcribe-2-nano-f16.gguf",
+              "e6ea048e799a67d0d41085ccb48d72f34a6aaecb", 918_603_776,
+              "c3dca05556a881d37d9af2aeeb0b0fe90b2c11be9fda668369522524887f824c",
+              "Apache-2.0 (CohereLabs/cohere-transcribe-2.0-nano)",
+              vram_mib=1123),
     # 1.10.1 (W397, W401): the models of the five new pipelines. ReazonSpeech is a NeMo transducer, which
     # CrispASR opens as the parakeet family. The Whisper files are whisper.cpp files (.bin); "f16" is the
     # repository's full-size file.
@@ -183,6 +216,18 @@ MODELS = {m.name: m for m in (
               "ac6c58f9cb0f2bb22290319cde01b0e25a2c1f1ee69aa2f1a9265f29a8bfc9d7",
               "Apache-2.0 (Qwen/Qwen3-ASR-1.7B)",
               vram_mib=6367),
+    # 1.10.4 (owner W857 2, W858): jaykwok's anime/galgame fine-tune of Qwen3-ASR-1.7B (the model ChronosJAV offers
+    # as "JA Anime-Galgame 1.7B"), as GGUF made by CrispASR's author with CrispASR's converter; the q8_0 file only
+    # (W858: not the q4_k). Size and SHA-256 equal Hugging Face's record; CrispASR 0.8.58 opens it as qwen3. GPU
+    # memory measured as for the Cohere Transcribe 2 rows (peak over the use before, model open and three calls, in
+    # a fresh process; CUDA build, RTX 3060) on 2026-12-11. Research note of 2026-12-11 (private record).
+    ModelFile("qwen3-asr-1.7b-ja-anime-q8_0", "Qwen3-ASR 1.7B JA Anime-Galgame (q8_0)", "qwen3",
+              "cstr/qwen3-asr-1.7b-ja-anime-GGUF", "qwen3-asr-1.7b-ja-anime-q8_0.gguf",
+              "1906c1f812b598d5e9dae091c79656d73b41ec28", 2_506_725_376,
+              "f173ceddb15b59177575a101491862bd362cd85f2e7a6bac811fbc53411596a1",
+              "Apache-2.0 per the GGUF card; the fine-tune (jaykwok/Qwen3-ASR-1.7B-JA-Anime-Galgame) says other: "
+              "its training data, litagin/Galgame_Speech_ASR_16kHz, is GPL-3.0; base Qwen/Qwen3-ASR-1.7B Apache-2.0",
+              vram_mib=3673),
 )}
 
 # The models each pipeline offers its users, and its default. 1.10.0: Cohere-CrispASR's default is v0.1 (W129 1);
@@ -192,7 +237,9 @@ MODELS = {m.name: m for m in (
 # is the menu's.
 PIPELINE_MODELS = {
     "parakeet-crispasr": ("parakeet-tdt-0.6b-ja", "parakeet-tdt-0.6b-ja-f16"),
-    "cohere-crispasr": ("cohere-asr-ja-v0.1", "cohere-asr-ja-v0.1-f16", "cohere-asr-ja", "cohere-asr-ja-f16"),
+    "cohere-crispasr": ("cohere-asr-ja-v0.1", "cohere-asr-ja-v0.1-f16", "cohere-asr-ja", "cohere-asr-ja-f16",
+                        "cohere-transcribe-2", "cohere-transcribe-2-f16", "cohere-transcribe-2-nano",
+                        "cohere-transcribe-2-nano-f16"),
     "reazonspeech-crispasr": ("reazonspeech-nemo-v2-f16", "reazonspeech-nemo-v2-q8_0"),
     "kotoba-crispasr": ("kotoba-whisper-v2.0-f16", "kotoba-whisper-v2.0-q5_0"),
     "whisper-turbo-crispasr": ("whisper-large-v3-turbo-f16", "whisper-large-v3-turbo-q8_0"),
@@ -201,7 +248,7 @@ PIPELINE_MODELS = {
     "moss-crispasr": ("moss-transcribe-diarize-0.9b-f16", "moss-transcribe-diarize-0.9b-q8_0"),
     # 1.10.2 (owner W574): only the files the GGUF model test tool ran; the largest is the default (as W400).
     "haas-crispasr": ("haas-ja-v1.0-f16", "haas-ja-v1.0-q8_0"),
-    "qwen3-asr-crispasr": ("qwen3-asr-1.7b-f16",),
+    "qwen3-asr-crispasr": ("qwen3-asr-1.7b-f16", "qwen3-asr-1.7b-ja-anime-q8_0"),   # 1.10.4: W858
 }
 PIPELINE_DEFAULT_MODEL = {
     "parakeet-crispasr": "parakeet-tdt-0.6b-ja",

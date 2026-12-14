@@ -196,6 +196,7 @@ from whisperjav.config.manager import ConfigManager, quick_update_ui_preference
 
 # Translation service - direct function call instead of subprocess
 from whisperjav.translate import translate_with_config, TranslationError, ConfigurationError
+from whisperjav.translate.service import source_language_of_run
 
 # SRT → VTT conversion
 from whisperjav.modules.srt_postprocessing import convert_srt_to_vtt
@@ -705,6 +706,12 @@ def parse_arguments():
                                help="Console output verbosity (overrides config)")
     progress_group.add_argument("--debug", action="store_true",
                                help="Enable debug logging and preserve metadata JSON files in temp directory")
+    # 1.10.4 (owner W833, W834 decision 3, W837; W842, W843): independent of --debug; GGUF and ChronosJAV Ensemble
+    # passes only.
+    progress_group.add_argument("--save-metadata", action="store_true",
+                               help="Save pipeline configuration, scene detection and speech segmentation metadata "
+                                    "alongside subtitle outputs. Currently supported by GGUF and ChronosJAV Ensemble "
+                                    "passes.")
     progress_group.add_argument("--crash-trace", action="store_true",
                                help="Enable crash tracing (writes to crash_traces/ for debugging ctranslate2 crashes)")
 
@@ -896,8 +903,9 @@ def parse_arguments():
         # 'local' (llama-cpp) was removed in v1.10.0. It is still accepted so that typing
         # it gets the owner's error text and exit 1 (parse_arguments); the metavar keeps
         # it out of --help.
-        choices=["deepseek", "openrouter", "gemini", "claude", "gpt", "glm", "groq", "ollama", "local", "custom"],
-        metavar="{deepseek,openrouter,gemini,claude,gpt,glm,groq,ollama,custom}",
+        choices=["deepseek", "openrouter", "gemini", "claude", "gpt", "glm", "groq", "opencode", "ollama", "local",
+                 "custom"],
+        metavar="{deepseek,openrouter,gemini,claude,gpt,glm,groq,opencode,ollama,custom}",
         default="deepseek",
         help="Translation AI provider (default: deepseek). Use 'ollama' for local translation with Ollama. Use 'custom' with --translate-endpoint for any OpenAI-compatible API."
     )
@@ -2266,6 +2274,7 @@ def process_files_sync(media_files: List[Dict], args: argparse.Namespace, resolv
                             tone=args.translate_tone,
                             api_key=getattr(args, 'translate_api_key', None),
                             model=getattr(args, 'translate_model', None),
+                            source_lang=source_language_of_run(args.language, args.subs_language),
                             stream=getattr(args, 'stream', False),
                             debug=getattr(args, 'debug', False),
                             extra_context=build_translation_context(args),
@@ -2605,6 +2614,7 @@ def process_files_async(media_files: List[Dict], args: argparse.Namespace, resol
                                     tone=args.translate_tone,
                                     api_key=getattr(args, 'translate_api_key', None),
                                     model=getattr(args, 'translate_model', None),
+                                    source_lang=source_language_of_run(args.language, args.subs_language),
                                     stream=getattr(args, 'stream', False),
                                     debug=getattr(args, 'debug', False),
                                     extra_context=build_translation_context(args),
@@ -2690,6 +2700,25 @@ def process_files_async(media_files: List[Dict], args: argparse.Namespace, resol
     return outcomes
 
 
+# --save-metadata (1.10.4; owner W833, W834 decision 3): the line when no pass of the run can write metadata.
+SAVE_METADATA_UNSUPPORTED = ("--save-metadata is not supported by any pipeline in this run. Transcription will "
+                             "continue normally.")
+
+
+def metadata_run_id(started_at) -> str:
+    """The run's identifier for --save-metadata: its start time to the microsecond and the process id (design section
+    8). The same in every metadata file of the run and in whisperjav_run.json."""
+    return f"{started_at:%Y%m%dT%H%M%S.%f}-{os.getpid()}"
+
+
+def save_metadata_supported(args: argparse.Namespace) -> bool:
+    """Whether a pass of this run can write metadata: an Ensemble pass on a GGUF pipeline or on ChronosJAV (pipeline
+    qwen, which runs Qwen3-ASR and anime-whisper; 1.10.4, owner W842 INPUT1: Ensemble passes only, not --mode qwen)."""
+    return bool(getattr(args, 'ensemble', False)) and any(
+        getattr(args, name, None) in CRISPASR_PIPELINES or getattr(args, name, None) == "qwen"
+        for name in ('pass1_pipeline', 'pass2_pipeline'))
+
+
 def _finish_run(outcomes: List[FileOutcome], args: argparse.Namespace,
                 media_files: List[Dict], started_at, note: str = "",
                 force_status: Optional[int] = None) -> int:
@@ -2719,6 +2748,11 @@ def _finish_run(outcomes: List[FileOutcome], args: argparse.Namespace,
             started_at=started_at,
             version=__version__,
             note=note,
+            # --save-metadata only: the run's identifier and the metadata files' name rule (design section 8).
+            metadata_output=({"run_id": metadata_run_id(started_at), "save_metadata": True,
+                              "file_name": "<name>.<language>.pass<N>.metadata.json, beside each GGUF or "
+                                           "ChronosJAV Ensemble pass's subtitle file"}
+                             if getattr(args, 'save_metadata', False) and started_at is not None else None),
         )
         print_summary(outcomes, fail_on, status, manifest_path, note)
     except Exception as report_error:  # noqa: BLE001
@@ -3978,6 +4012,8 @@ def main():
 
     import datetime as _dt
     _run_started_at = _dt.datetime.now()
+    if getattr(args, 'save_metadata', False) and not save_metadata_supported(args):
+        logger.warning(SAVE_METADATA_UNSUPPORTED)
     # The run's outcomes, one per file, shared by every execution path so an
     # interrupted run still reports the files that finished. The files left out at intake are in it from the start
     # (1.10.3, owner W811 Q2, Q5: state "skipped", which never fails a run).
@@ -4176,6 +4212,10 @@ def main():
                 # v1.9.2 (CFF1): rides worker_kwargs into every pass pipeline's
                 # constructor; Balanced/Fidelity honour it, the others ignore it.
                 model_refresh_audio_minutes=getattr(args, 'model_refresh_audio_minutes', DEFAULT_MODEL_REFRESH_AUDIO_MINUTES),
+                # --save-metadata (1.10.4, owner W833): to the GGUF passes with the run's identifier; without it the
+                # orchestrator's settings are as before.
+                **({'save_metadata': True, 'metadata_run_id': metadata_run_id(_run_started_at)}
+                   if getattr(args, 'save_metadata', False) else {}),
             )
 
             # Process all files with batch processing for optimal VRAM usage
@@ -4351,6 +4391,7 @@ def main():
                             tone=args.translate_tone,
                             api_key=getattr(args, 'translate_api_key', None),
                             model=getattr(args, 'translate_model', None),
+                            source_lang=source_language_of_run(args.language, args.subs_language),
                             stream=getattr(args, 'stream', False),
                             debug=getattr(args, 'debug', False),
                             extra_context=extra_context,

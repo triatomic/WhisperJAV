@@ -840,15 +840,12 @@ const FileListManager = {
         const showDragFeedback = () => { if (fileList) fileList.classList.add('drag-over'); };
         const clearDragFeedback = () => { if (fileList) fileList.classList.remove('drag-over'); };
 
-        document.addEventListener('dragenter', (e) => {
-            e.preventDefault();
-            showDragFeedback();
-        });
-
-        document.addEventListener('dragover', (e) => {
-            e.preventDefault();
-            if (e.dataTransfer) e.dataTransfer.dropEffect = 'copy';
-            showDragFeedback();
+        ['dragenter', 'dragover'].forEach((type) => {
+            document.addEventListener(type, (e) => {
+                e.preventDefault();
+                if (e.dataTransfer) e.dataTransfer.dropEffect = 'copy';
+                showDragFeedback();
+            });
         });
 
         document.addEventListener('dragleave', (e) => {
@@ -863,44 +860,41 @@ const FileListManager = {
         });
     },
 
-    // Drop filters: the AI SRT Translate tab (tab4) takes .srt, the other tabs take media.
-    SRT_EXTENSIONS: ['.srt'],
-    MEDIA_EXTENSIONS: [
-        '.mp4', '.mkv', '.avi', '.mov', '.wmv', '.flv', '.webm', '.ts', '.m4v', '.mpg', '.mpeg',
-        '.mp3', '.wav', '.flac', '.m4a', '.m4b', '.aac', '.ogg', '.opus', '.wma'
-    ],
-
-    // Called by the Python drop handler in main.py with full file paths.
-    addDroppedFiles(paths) {
-        if (!Array.isArray(paths) || paths.length === 0) {
+    /**
+     * Add the items of a drop, filtered the way the Add File(s) and Add Folder buttons filter.
+     * Called by the Python drop handler in main.py, which tells folders from files and media from the rest.
+     * The AI SRT Translate tab (tab4) takes .srt files, and a folder adds the .srt files directly inside it.
+     * The other tabs take media files and folders.
+     * @param {Array<{path: string, is_dir: boolean, srt_files?: string[], is_media?: boolean}>} entries - The dropped items.
+     * @returns {void}
+     */
+    addDroppedFiles(entries) {
+        if (!Array.isArray(entries) || entries.length === 0) {
             return;
         }
 
-        // Match the Add File(s) / Add Folder buttons. A path with no extension counts as a folder.
         const isSrtMode = AppState.activeTab === 'tab4';
-        const hasExt = (p, exts) => exts.some(ext => p.toLowerCase().endsWith(ext));
-        const looksLikeFolder = (p) => {
-            const last = p.replace(/[\\/]+$/, '').split(/[\\/]/).pop() || '';
-            return !last.includes('.');
-        };
-        const isCompatible = (p) => isSrtMode
-            ? hasExt(p, this.SRT_EXTENSIONS)
-            : (hasExt(p, this.MEDIA_EXTENSIONS) || looksLikeFolder(p));
 
         let addedCount = 0;
         let duplicates = 0;
-        const rejected = [];
-
-        paths.forEach(path => {
-            if (!isCompatible(path)) {
-                rejected.push(path);
-                return;
-            }
+        let rejected = 0;
+        const add = (path) => {
             if (!AppState.selectedFiles.includes(path)) {
                 AppState.selectedFiles.push(path);
                 addedCount++;
             } else {
                 duplicates++;
+            }
+        };
+
+        entries.forEach(({ path, is_dir: isDir, srt_files: srtFiles = [], is_media: isMedia }) => {
+            if (isDir && isSrtMode) {
+                if (srtFiles.length > 0) srtFiles.forEach(add);
+                else ConsoleManager.log(`⚠ No .srt files found in ${path}`, 'warning');
+            } else if (isSrtMode ? path.toLowerCase().endsWith('.srt') : (isDir || isMedia)) {
+                add(path);
+            } else {
+                rejected++;
             }
         });
 
@@ -913,12 +907,12 @@ const FileListManager = {
             ConsoleManager.log(`ℹ Skipped ${duplicates} duplicate(s)`, 'info');
         }
 
-        if (rejected.length > 0) {
+        if (rejected > 0) {
             const accepts = isSrtMode
-                ? '.srt subtitle files'
+                ? '.srt subtitle files (or folders)'
                 : 'video/audio files (or folders)';
             ConsoleManager.log(
-                `⚠ Ignored ${rejected.length} incompatible item(s) — the ${isSrtMode ? 'AI SRT Translate' : 'current'} tab accepts ${accepts}.`,
+                `⚠ Ignored ${rejected} incompatible item(s) — the ${isSrtMode ? 'AI SRT Translate' : 'current'} tab accepts ${accepts}.`,
                 'warning'
             );
         }
@@ -2344,7 +2338,11 @@ const EnsembleManager = {
             { value: 'cohere-asr-ja-v0.1', label: 'Cohere Transcribe ja v0.1 (q8_0), ~2.5 GB VRAM' },
             { value: 'cohere-asr-ja-v0.1-f16', label: 'Cohere Transcribe ja v0.1 (f16), ~4.1 GB VRAM' },
             { value: 'cohere-asr-ja', label: 'Cohere ASR ja (q8_0), ~2.5 GB VRAM' },
-            { value: 'cohere-asr-ja-f16', label: 'Cohere ASR ja (f16), ~4.1 GB VRAM' }
+            { value: 'cohere-asr-ja-f16', label: 'Cohere ASR ja (f16), ~4.1 GB VRAM' },
+            { value: 'cohere-transcribe-2', label: 'Cohere Transcribe 2 (q8_0), ~2.9 GB VRAM' },
+            { value: 'cohere-transcribe-2-f16', label: 'Cohere Transcribe 2 (f16), ~4.4 GB VRAM' },
+            { value: 'cohere-transcribe-2-nano', label: 'Cohere Transcribe 2 Nano (q8_0), ~1.1 GB VRAM' },
+            { value: 'cohere-transcribe-2-nano-f16', label: 'Cohere Transcribe 2 Nano (f16), ~1.1 GB VRAM' }
         ],
         'reazonspeech-crispasr': [
             { value: 'reazonspeech-nemo-v2-f16', label: 'ReazonSpeech NeMo v2 (f16), ~1.5 GB VRAM' },
@@ -2374,7 +2372,8 @@ const EnsembleManager = {
             { value: 'haas-ja-v1.0-q8_0', label: 'Haas ja v1.0 (q8_0), ~0.9 GB VRAM' }
         ],
         'qwen3-asr-crispasr': [
-            { value: 'qwen3-asr-1.7b-f16', label: 'Qwen3-ASR 1.7B (f16), ~6.3 GB VRAM' }
+            { value: 'qwen3-asr-1.7b-f16', label: 'Qwen3-ASR 1.7B (f16), ~6.3 GB VRAM' },
+            { value: 'qwen3-asr-1.7b-ja-anime-q8_0', label: 'Qwen3-ASR 1.7B JA Anime-Galgame (q8_0), ~3.6 GB VRAM' }
         ]
     },
     // Each CrispASR pipeline's speech segmenter and sensitivity when a pass names none
@@ -7767,6 +7766,8 @@ const EnsembleManager = {
             source_language: document.getElementById('source-language').value,
             subs_language: document.getElementById('language').value,
             debug: document.getElementById('debugLogging').checked,
+            // 1.10.4 (owner W842 INPUT2, W843 D6): Advanced Options' "Save metadata", sent with Ensemble runs only.
+            save_metadata: document.getElementById('saveMetadata')?.checked || false,
             keep_temp: document.getElementById('keepTemp').checked,
             skip_existing: document.getElementById('skipExisting').checked,
             fail_on_empty: document.getElementById('failOnEmpty').checked,
@@ -9383,6 +9384,8 @@ const TranslatorManager = {
         glm: ['glm-4.7-flash', 'glm-5.3-flash', 'glm-5.3'],
         // Groq shut down the Llama 3 and Mixtral models.
         groq: ['openai/gpt-oss-120b', 'openai/gpt-oss-20b'],
+        // 1.10.4 (#529): OpenCode's default only; Test Connection adds the models the key can use.
+        opencode: ['deepseek-v4.1-flash'],
         custom: []
     },
 
@@ -10436,6 +10439,7 @@ const SettingsPersistence = {
         'outputFormat':     { key: 'outputFormat',   prop: 'value' },
         'tempDir':          { key: 'tempDir',        prop: 'value' },
         'debugLogging':     { key: 'debugLogging',   prop: 'checked' },
+        'saveMetadata':     { key: 'saveMetadata',   prop: 'checked' },   // 1.10.4 (owner W842 INPUT2)
         'keepTemp':         { key: 'keepTemp',       prop: 'checked' },
         'skipExisting':     { key: 'skipExisting',   prop: 'checked' },
         'offlineMode':      { key: 'offlineMode',    prop: 'checked' },

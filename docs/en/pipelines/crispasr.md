@@ -25,8 +25,8 @@ Every install since 1.10.0 includes CrispASR, in the build that fits the acceler
 | NVIDIA GPU (CUDA), Windows and Linux x86-64 | CUDA build | the NVIDIA GPU |
 | GPU through Vulkan (Windows) | Vulkan build | your graphics card through Vulkan — experimental, not tested |
 | Own PyTorch, Windows | Vulkan build | your graphics card through Vulkan — experimental, not tested |
-| Apple GPU (Metal), Apple silicon Mac | macOS build | asks for the Apple GPU (Metal) — not yet tested on a Mac |
-| Own PyTorch, Apple silicon Mac | macOS build | asks for the Apple GPU (Metal) — not yet tested on a Mac |
+| Apple GPU (Metal), Apple silicon Mac | macOS build | asks for the Apple GPU (Metal) |
+| Own PyTorch, Apple silicon Mac | macOS build | asks for the Apple GPU (Metal) |
 | CPU only; Own PyTorch on Linux; Linux on ARM64 | CPU build | the CPU (not accelerated), several times slower |
 
 The processor must support AVX2 (Intel processors since 2013, AMD since 2015). Without it, the GGUF pipelines stop with a message before any audio is read; every other pipeline works.
@@ -46,7 +46,7 @@ With the Vulkan build: "Parakeet-CrispASR asks CrispASR's Vulkan build to use th
 | | Parakeet-CrispASR | Cohere-CrispASR |
 |---|---|---|
 | **Name in the GUI** | **parakeet** (under **GGUF via crispasr**) | **cohere** (under **GGUF via crispasr**) |
-| **Model** | `parakeet-tdt-0.6b-ja` (default, 674 MB) or `parakeet-tdt-0.6b-ja-f16` (1,247 MB) | `cohere-asr-ja-v0.1` (default) or `cohere-asr-ja` (2,424 MB each); their full-size files `cohere-asr-ja-v0.1-f16` and `cohere-asr-ja-f16` (4,137 MB each) |
+| **Model** | `parakeet-tdt-0.6b-ja` (default, 674 MB) or `parakeet-tdt-0.6b-ja-f16` (1,247 MB) | `cohere-asr-ja-v0.1` (default) or `cohere-asr-ja` (2,424 MB each); their full-size files `cohere-asr-ja-v0.1-f16` and `cohere-asr-ja-f16` (4,137 MB each). New in 1.10.4: `cohere-transcribe-2` (2,314 MB) and `cohere-transcribe-2-nano` (504 MB), Cohere's newer general models (not Japanese fine-tunes), and their full-size files `cohere-transcribe-2-f16` (4,305 MB) and `cohere-transcribe-2-nano-f16` (919 MB); feedback is welcome |
 | **Default speech segmenter** | TEN VAD | FireRedVAD |
 | **Default sensitivity** | Aggressive | Balanced |
 | **Longest VAD group** | 6 s, at every sensitivity | 3 s |
@@ -79,7 +79,7 @@ How they differ from the two above:
 | GUI (under **Experimental, open to feedback**) | Command line | Models (default first) | What it is |
 |---|---|---|---|
 | **haas** | `haas-crispasr` | `haas-ja-v1.0-f16` (1,233 MB, ~1.6 GB of GPU memory), `haas-ja-v1.0-q8_0` (656 MB, ~0.9 GB) | third-intelligence's Haas-ja-v1.0, a Japanese model of the Parakeet kind |
-| **qwen3-asr** | `qwen3-asr-crispasr` | `qwen3-asr-1.7b-f16` (4,705 MB, ~6.3 GB of GPU memory) | Qwen3-ASR-1.7B, the model of ChronosJAV's Qwen3-ASR, here as a GGUF file run by CrispASR instead of PyTorch |
+| **qwen3-asr** | `qwen3-asr-crispasr` | `qwen3-asr-1.7b-f16` (4,705 MB, ~6.3 GB of GPU memory); new in 1.10.4: `qwen3-asr-1.7b-ja-anime-q8_0` (2,507 MB, ~3.6 GB) | Qwen3-ASR-1.7B, the model of ChronosJAV's Qwen3-ASR, here as a GGUF file run by CrispASR instead of PyTorch; the second file is jaykwok's fine-tune for anime and game (galgame) speech, ChronosJAV's "JA Anime-Galgame 1.7B" |
 
 Both take Parakeet-CrispASR's speech segmenter settings (TEN VAD, Aggressive, VAD groups up to 6 s), the settings they were tested with before they were added.
 

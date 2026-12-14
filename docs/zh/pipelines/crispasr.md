@@ -27,8 +27,8 @@ GGUF 处理管线共九个：Parakeet-CrispASR、Cohere-CrispASR；1.10.1 新增
 | NVIDIA GPU（CUDA），Windows 和 Linux x86-64 | CUDA 版 | NVIDIA GPU |
 | 通过 Vulkan 使用 GPU（Windows） | Vulkan 版 | 通过 Vulkan 使用你的显卡——实验性，未经测试 |
 | 自己的 PyTorch，Windows | Vulkan 版 | 通过 Vulkan 使用你的显卡——实验性，未经测试 |
-| Apple GPU（Metal），Apple silicon Mac | macOS 版 | 请求使用 Apple GPU（Metal）——尚未在 Mac 上测试 |
-| 自己的 PyTorch，Apple silicon Mac | macOS 版 | 请求使用 Apple GPU（Metal）——尚未在 Mac 上测试 |
+| Apple GPU（Metal），Apple silicon Mac | macOS 版 | 请求使用 Apple GPU（Metal） |
+| 自己的 PyTorch，Apple silicon Mac | macOS 版 | 请求使用 Apple GPU（Metal） |
 | 仅 CPU；Linux 上的自己的 PyTorch；ARM64 Linux | CPU 版 | CPU（不加速），慢好几倍 |
 
 处理器必须支持 AVX2（Intel 2013 年以后、AMD 2015 年以后的处理器）。不支持时，GGUF 处理管线会在读取任何音频之前停止并给出提示；其他所有处理管线照常工作。
@@ -48,7 +48,7 @@ Parakeet-CrispASR asks CrispASR to use the NVIDIA GPU (CUDA) (CrispASR 0.8.53+cu
 | | Parakeet-CrispASR | Cohere-CrispASR |
 |---|---|---|
 | **GUI 中的名称** | **parakeet**（在 **GGUF via crispasr** 分组下） | **cohere**（在 **GGUF via crispasr** 分组下） |
-| **模型** | `parakeet-tdt-0.6b-ja`（默认，674 MB）或 `parakeet-tdt-0.6b-ja-f16`（1,247 MB） | `cohere-asr-ja-v0.1`（默认）或 `cohere-asr-ja`（各 2,424 MB）；以及它们的完整大小文件 `cohere-asr-ja-v0.1-f16`、`cohere-asr-ja-f16`（各 4,137 MB） |
+| **模型** | `parakeet-tdt-0.6b-ja`（默认，674 MB）或 `parakeet-tdt-0.6b-ja-f16`（1,247 MB） | `cohere-asr-ja-v0.1`（默认）或 `cohere-asr-ja`（各 2,424 MB）；以及它们的完整大小文件 `cohere-asr-ja-v0.1-f16`、`cohere-asr-ja-f16`（各 4,137 MB）。1.10.4 新增：`cohere-transcribe-2`（2,314 MB）和 `cohere-transcribe-2-nano`（504 MB），Cohere 较新的通用模型（不是日语微调模型），以及它们的完整大小文件 `cohere-transcribe-2-f16`（4,305 MB）、`cohere-transcribe-2-nano-f16`（919 MB）；欢迎反馈 |
 | **默认语音分割器** | TEN VAD | FireRedVAD |
 | **默认灵敏度** | Aggressive | Balanced |
 | **VAD 组最长** | 6 秒，任何灵敏度下都一样 | 3 秒 |
@@ -81,7 +81,7 @@ Parakeet-CrispASR 使用 Fidelity 处理管线的语音分割器设置，另加 
 | GUI（在 **实验性，欢迎反馈** 分组下） | 命令行 | 模型（第一个为默认） | 说明 |
 |---|---|---|---|
 | **haas** | `haas-crispasr` | `haas-ja-v1.0-f16`（1,233 MB，约需 1.6 GB 显存）、`haas-ja-v1.0-q8_0`（656 MB，约 0.9 GB） | third-intelligence 的 Haas-ja-v1.0，Parakeet 类型的日语模型 |
-| **qwen3-asr** | `qwen3-asr-crispasr` | `qwen3-asr-1.7b-f16`（4,705 MB，约需 6.3 GB 显存） | Qwen3-ASR-1.7B，即 ChronosJAV 的 Qwen3-ASR 所用的模型，这里是由 CrispASR 运行的 GGUF 文件，而不是通过 PyTorch |
+| **qwen3-asr** | `qwen3-asr-crispasr` | `qwen3-asr-1.7b-f16`（4,705 MB，约需 6.3 GB 显存）；1.10.4 新增：`qwen3-asr-1.7b-ja-anime-q8_0`（2,507 MB，约需 3.6 GB） | Qwen3-ASR-1.7B，即 ChronosJAV 的 Qwen3-ASR 所用的模型，这里是由 CrispASR 运行的 GGUF 文件，而不是通过 PyTorch；第二个文件是 jaykwok 针对动画和游戏（galgame）语音的微调模型，即 ChronosJAV 中的“JA Anime-Galgame 1.7B” |
 
 两者都使用 Parakeet-CrispASR 的语音分割器设置（TEN VAD、高灵敏、VAD 组最长 6 秒），也就是加入之前测试它们时所用的设置。
 

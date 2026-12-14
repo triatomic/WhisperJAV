@@ -49,11 +49,17 @@ class TestModels:
                     "whisper-large-crispasr": "whisper", "moss-crispasr": "moss-diarize",
                     # 1.10.2 (owner W574): as CrispASR 0.8.50 opened them in the GGUF model test tool (2026-11-06)
                     "haas-crispasr": "parakeet", "qwen3-asr-crispasr": "qwen3"}
+        # 1.10.4 (owner W847, W849 2, W850): Cohere Transcribe 2 and its Nano in the Cohere pipeline; CrispASR 0.8.58
+        # reported the family cohere_v2 on opening each file (2026-12-10). The family is checked per model
+        # (crispasr/engine.py, crispasr/install.py), so one pipeline may offer models of two families.
+        # 1.10.4 (W857 1): their f16 files too, opened as cohere_v2 by CrispASR 0.8.58 (2026-12-11).
+        second_family = {name: "cohere_v2" for name in ("cohere-transcribe-2", "cohere-transcribe-2-f16",
+                                                        "cohere-transcribe-2-nano", "cohere-transcribe-2-nano-f16")}
         assert set(PIPELINE_MODELS) == set(backends)
         for pipeline, names in PIPELINE_MODELS.items():
             assert names, pipeline
             for name in names:
-                assert MODELS[name].backend == backends[pipeline], (pipeline, name)
+                assert MODELS[name].backend == second_family.get(name, backends[pipeline]), (pipeline, name)
 
     def test_each_default_is_one_of_its_pipelines_models(self):
         assert set(PIPELINE_DEFAULT_MODEL) == set(PIPELINE_MODELS)
@@ -92,16 +98,19 @@ class TestModels:
         # The Parakeet CTC model is not offered (W129 2); the full-size files join (W401 1).
         assert PIPELINE_MODELS == {
             "parakeet-crispasr": ("parakeet-tdt-0.6b-ja", "parakeet-tdt-0.6b-ja-f16"),
-            "cohere-crispasr": ("cohere-asr-ja-v0.1", "cohere-asr-ja-v0.1-f16", "cohere-asr-ja", "cohere-asr-ja-f16"),
+            "cohere-crispasr": ("cohere-asr-ja-v0.1", "cohere-asr-ja-v0.1-f16", "cohere-asr-ja", "cohere-asr-ja-f16",
+                                "cohere-transcribe-2", "cohere-transcribe-2-f16", "cohere-transcribe-2-nano",
+                                "cohere-transcribe-2-nano-f16"),
             "reazonspeech-crispasr": ("reazonspeech-nemo-v2-f16", "reazonspeech-nemo-v2-q8_0"),
             "kotoba-crispasr": ("kotoba-whisper-v2.0-f16", "kotoba-whisper-v2.0-q5_0"),
             "whisper-turbo-crispasr": ("whisper-large-v3-turbo-f16", "whisper-large-v3-turbo-q8_0"),
             "whisper-large-crispasr": ("whisper-large-v2-f16", "whisper-large-v2-q8_0",
                                        "whisper-large-v3-f16", "whisper-large-v3-q5_0"),
             "moss-crispasr": ("moss-transcribe-diarize-0.9b-f16", "moss-transcribe-diarize-0.9b-q8_0"),
-            # 1.10.2 (owner W574): only the files the GGUF model test tool ran
+            # 1.10.2 (owner W574): Haas's two files, the ones the GGUF model test tool ran
             "haas-crispasr": ("haas-ja-v1.0-f16", "haas-ja-v1.0-q8_0"),
-            "qwen3-asr-crispasr": ("qwen3-asr-1.7b-f16",)}
+            # 1.10.4 (owner W858): jaykwok's anime/galgame fine-tune joins, q8_0 only
+            "qwen3-asr-crispasr": ("qwen3-asr-1.7b-f16", "qwen3-asr-1.7b-ja-anime-q8_0")}
         assert set(MODELS) == {name for names in PIPELINE_MODELS.values() for name in names}
 
     def test_the_menu_label_names_quantization_and_gpu_memory(self):

@@ -40,7 +40,7 @@ def test_each_file_keeps_its_own_scene_records():
     from pathlib import Path
 
     src = (Path(__file__).parent.parent / "whisperjav" / "pipelines" / "qwen_pipeline.py").read_text(encoding="utf-8")
-    assert 'raw_subs_dir = self.temp_dir / "raw_subs" / media_basename' in src
+    assert 'raw_subs_dir = self.temp_dir / "raw_subs" / (media_basename.rstrip(" .") or "_")' in src
     assert 'for stale in raw_subs_dir.glob("scene_*_diagnostics.json"):' in src
 
 

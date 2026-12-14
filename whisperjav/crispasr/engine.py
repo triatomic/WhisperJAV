@@ -5,7 +5,7 @@ types: segments, words and tokens, with times measured from the start of the aud
 never sees CrispASR's objects, so a later change of route or of CrispASR's result changes this
 module only (route B design 5).
 
-Route B: CrispASR's Python binding, ``crispasr.Session`` (0.8.55 since 1.10.3; 0.8.53 in 1.10.2; 0.8.50 in 1.10.1; 0.8.44 in 1.10.0). The model is opened once per pass
+Route B: CrispASR's Python binding, ``crispasr.Session`` (0.8.58 since 1.10.4; 0.8.55 in 1.10.3; 0.8.53 in 1.10.2; 0.8.50 in 1.10.1; 0.8.44 in 1.10.0). The model is opened once per pass
 (owner W202 5a) and closed by ``cleanup()``, which ``BasePipeline.cleanup()`` calls at the end of
 the pass. ``crispasr`` is imported only when an engine opens, so importing this module stays light.
 """
@@ -36,7 +36,9 @@ MIN_NEW_TOKENS = 32
 # CRISPASR_SESSION_CHUNK_SECONDS (at least 5); no cutting with CRISPASR_SESSION_AUTOCHUNK=0, nor for the backends
 # that cut their audio themselves.
 SESSION_PIECE_SECONDS = 30
-_SELF_CHUNKING = ("parakeet", "reazonspeech", "index-echo")
+# cohere_v2 (Cohere Transcribe 2, 1.10.4): the session leaves long audio to the model's own cutting, pieces of at
+# most 35 s ending at a quiet point (CrispASR docs/architecture.md, cohere_v2, at v0.8.58).
+_SELF_CHUNKING = ("parakeet", "reazonspeech", "index-echo", "cohere_v2")
 # The first CrispASR that applies sampling and beam size to MOSS's decoder (#564); older builds accept the calls and
 # ignore them (owner W505 3: a line says so).
 DECODING_SINCE = (0, 8, 50)

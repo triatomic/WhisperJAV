@@ -88,6 +88,43 @@ def gui_log_file(output_dir: Any, inputs: List[Any]) -> Optional[Path]:
     return manifest.parent / "raw_subs" / GUI_LOG_NAME
 
 
+def srt_files_in(folder: Any) -> List[str]:
+    """List the `.srt` files directly inside a folder.
+
+    Args:
+        folder: The folder to look in.
+
+    Returns:
+        The full paths, sorted. Subfolders are not searched.
+    """
+    return sorted(str(f) for f in Path(folder).glob("*.srt"))
+
+
+def describe_dropped_paths(paths: List[str]) -> List[Dict[str, Any]]:
+    """Tell the folders of a drop from its files, for `FileListManager.addDroppedFiles`.
+
+    The page only sees names, and a folder name can hold a dot (`SONE-853.1080p`).
+    A folder also lists its `.srt` files, which the AI SRT Translate tab adds.
+    A file says whether it is media, using the list the Add File(s) dialog offers.
+
+    Args:
+        paths: The full paths that were dropped.
+
+    Returns:
+        One dict per path with `path` and `is_dir`. A folder also has `srt_files`, and a file has `is_media`.
+    """
+    from whisperjav.modules.media_discovery import SUPPORTED_EXTENSIONS
+
+    entries = []
+    for path in paths:
+        if os.path.isdir(path):
+            entries.append({"path": path, "is_dir": True, "srt_files": srt_files_in(path)})
+        else:
+            is_media = Path(path).suffix.lower() in SUPPORTED_EXTENSIONS
+            entries.append({"path": path, "is_dir": False, "is_media": is_media})
+    return entries
+
+
 def _clear_gui_logs(path: Path) -> None:
     """Each GUI run replaces the last run's log files (W512 c): only the GUI's own names are removed."""
     folder = path.parent
@@ -4434,6 +4471,11 @@ class WhisperJAVAPI:
         if config.get('debug', False):
             args += ["--debug"]
 
+        # --save-metadata (1.10.4, owner W842 INPUT2, W843 D6): the Advanced Options checkbox "Save metadata", sent
+        # with Ensemble tab runs only (a Transcription Mode run does not read it).
+        if config.get('save_metadata', False):
+            args += ["--save-metadata"]
+
         # Output format (srt/vtt/both)
         output_format = config.get('output_format', 'srt')
         if output_format and output_format != 'srt':
@@ -4991,6 +5033,7 @@ class WhisperJAVAPI:
         "output_to_source":          "outputToSource",
         "output_dir":                "outputDir",
         "debug_logging":             "debugLogging",
+        "save_metadata":             "saveMetadata",   # 1.10.4 (owner W842 INPUT2, W843)
         "output_format":             "outputFormat",
         "keep_temp":                 "keepTemp",
         "skip_existing":             "skipExisting",
@@ -5254,7 +5297,8 @@ class WhisperJAVAPI:
                 }
 
             # Test with a minimal request at the provider's own models list (#465: Gemini, Claude, GLM and Groq
-            # keys used to be checked at OpenAI's address).
+            # keys used to be checked at OpenAI's address). OpenCode is covered by the same path: its provider
+            # entry names its own server, and key_check_request adds the routing header it requires.
             from whisperjav.translate.providers import key_check_request, is_invalid_key_response
             test_url, headers = key_check_request(provider, key)
             req = urllib.request.Request(test_url, headers={**headers, "Content-Type": "application/json"})
@@ -5440,8 +5484,7 @@ class WhisperJAVAPI:
         result = window.create_file_dialog(FileDialog.FOLDER)
 
         if result and len(result) > 0:
-            folder = Path(result[0])
-            srt_files = sorted(str(f) for f in folder.glob("*.srt"))
+            srt_files = srt_files_in(result[0])
             if srt_files:
                 return {"success": True, "paths": srt_files, "folder": result[0]}
             return {"success": False, "message": "No .srt files found in selected folder"}
