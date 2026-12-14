@@ -589,13 +589,15 @@ class QwenPipeline(BasePipeline):
             # Cohere Transcribe-03-2026 — gated HF repo, AutoModel + trust_remote_code.
             # Output is text only (no native timestamps); word-level timing comes
             # from the Qwen3 ForcedAligner downstream (D7 default).
+            # Do NOT forward the Qwen3 default of 4096: the decoder has 1024 positions, and one looping
+            # chunk that runs past them crashes the GPU for every later chunk.
             generator = TextGeneratorFactory.create(
                 "cohere",
                 model_id=cfg.get("model_id", "CohereLabs/cohere-transcribe-03-2026"),
                 device=cfg["device"],
                 dtype=cfg["dtype"],
                 language=cfg.get("language", "ja"),
-                max_new_tokens=cfg.get("max_new_tokens", 512),
+                max_new_tokens=min(cfg.get("max_new_tokens", 512), 512),
                 batch_size=cfg.get("batch_size", 1),
                 attn_implementation=cfg.get("attn_implementation", "auto"),
             )

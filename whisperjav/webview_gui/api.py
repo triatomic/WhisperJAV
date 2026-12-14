@@ -3574,9 +3574,9 @@ class WhisperJAVAPI:
                     "max_new_tokens": {
                         "type": "slider",
                         "label": "Max New Tokens",
-                        "description": "Maximum tokens generated per scene. 512 is a safe ceiling for JAV monologues (Cohere has no Whisper-style 448 cap).",
+                        "description": "Maximum tokens generated per speech chunk. 512 is enough for the longest chunk (35 s).",
                         "min": 128,
-                        "max": 1024,
+                        "max": 512,
                         "step": 64,
                         "default": 512,
                     },

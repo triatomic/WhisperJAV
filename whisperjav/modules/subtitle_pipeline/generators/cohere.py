@@ -119,8 +119,8 @@ class CohereTextGenerator:
             punctuation: Whether to request punctuation from the processor
                 (Cohere processor accepts this kwarg per repka3 PoC).
             max_new_tokens: Maximum generated tokens per utterance.  Default
-                512 — Cohere has no Whisper-style max_target_positions=448
-                constraint, but 512 is a safe ceiling for JAV-length monologues.
+                512. The decoder has 1024 positions, prompt included; going past
+                them crashes the GPU.
             batch_size: Frames transcribed per generate() call in
                 generate_batch(). 1 = sequential (original behavior); >1
                 batches VAD frames together, which is the main GPU-utilization
@@ -951,6 +951,11 @@ class CohereTextGenerator:
         dec_ids = inputs.get("decoder_input_ids")
         if dec_ids is not None:
             gen_kwargs["decoder_start_token_id"] = int(dec_ids[0, 0].item())
+        # The native class loads both repos with an empty generation config. Without the end token
+        # generate() never stops: every chunk runs to max_new_tokens and repeats text after the real line.
+        tokenizer = self._processor.tokenizer
+        gen_kwargs["eos_token_id"] = tokenizer.eos_token_id
+        gen_kwargs["pad_token_id"] = tokenizer.pad_token_id
 
         with torch.inference_mode():
             outputs = self._model.generate(

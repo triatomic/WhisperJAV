@@ -143,6 +143,30 @@ class TestCohereConfigDefaults:
 
         assert CohereTextGenerator()._config["max_new_tokens"] == 512
 
+    def test_the_pipeline_never_passes_more_than_512(self, tmp_path):
+        """An Ensemble pass hands over the Qwen3 default of 4096; the decoder has 1024 positions."""
+        from whisperjav.pipelines.qwen_pipeline import QwenPipeline
+
+        pipe = QwenPipeline(output_dir=str(tmp_path), temp_dir=str(tmp_path / "t"),
+                            generator_backend="cohere", max_new_tokens=4096)
+        assert pipe._subtitle_pipeline.generator._config["max_new_tokens"] == 512
+
+    def test_native_generate_gets_the_end_token(self):
+        """Without it every chunk decodes to max_new_tokens and repeats text after the real line."""
+        from types import SimpleNamespace
+        from unittest.mock import MagicMock
+
+        from whisperjav.modules.subtitle_pipeline.generators.cohere import CohereTextGenerator
+
+        gen = CohereTextGenerator()
+        gen._processor = MagicMock(return_value={}, tokenizer=SimpleNamespace(eos_token_id=3, pad_token_id=2))
+        gen._processor.decode.return_value = ["x"]
+        gen._model = MagicMock()
+        gen._cast_inputs = lambda inputs, skip_keys=(): inputs
+        gen._generate_native(["a.wav"], [None], "ja", True, 512)
+        kwargs = gen._model.generate.call_args.kwargs
+        assert (kwargs["eos_token_id"], kwargs["pad_token_id"]) == (3, 2)
+
     def test_default_language_is_japanese(self):
         from whisperjav.modules.subtitle_pipeline.generators.cohere import (
             CohereTextGenerator,
